@@ -10,6 +10,9 @@
  *   headerTitle header=sub 일 때 제목
  *   headerAction header=sub 오른쪽에 넣을 HTML(선택)
  *   mainClass   main 요소에 더할 클래스
+ *   pageClass   화면 배경 클래스(기본 bg-background)
+ *   navClass    하단 탭 막대 배경 클래스(기본 bg-surface)
+ *   navActiveClass 하단 탭에서 지금 화면 탭의 색 클래스(기본 분홍 계열 primary-container)
  * section('head'), section('scripts') 로 페이지별 head 요소와 스크립트를 넣는다.
  */
 use App\Core\Auth;
@@ -21,6 +24,9 @@ $title = isset($title) ? $title : '';
 $nav = isset($nav) ? $nav : null;
 $showNav = isset($showNav) ? (bool) $showNav : true;
 $header = isset($header) ? $header : 'main';
+$pageClass = isset($pageClass) ? $pageClass : 'bg-background';
+$navClass = isset($navClass) ? $navClass : 'bg-surface';
+$navActiveClass = isset($navActiveClass) ? $navActiveClass : 'bg-primary-container text-on-primary-container';
 $brand = setting('app.brand', '르멤버');
 $dark = !empty($prefs['dark_mode']);
 // 회원이 화면 모드를 직접 고른 적이 없으면 기기 설정(다크 모드)을 따른다.
@@ -57,8 +63,8 @@ $tabs = [
 </script>
 <?= yield_section('head') ?>
 </head>
-<body class="bg-background font-body-md text-on-background min-h-screen antialiased<?= $showNav ? ' pb-32' : '' ?>">
-<div class="mx-auto min-h-screen w-full max-w-[520px] bg-background sm:shadow-[0_0_40px_rgba(0,0,0,0.04)]">
+<body class="<?= e($pageClass) ?> font-body-md text-on-background min-h-screen antialiased<?= $showNav ? ' pb-32' : '' ?>">
+<div class="mx-auto min-h-screen w-full max-w-[520px] <?= e($pageClass) ?> sm:shadow-[0_0_40px_rgba(0,0,0,0.04)]">
 <?php if ($header === 'main'): ?>
 <header class="sticky top-0 z-50 flex items-center justify-between bg-surface/95 px-margin-mobile py-4 shadow-sm backdrop-blur-md transition-all duration-200">
   <a href="<?= e(url($user ? '/home' : '/')) ?>" class="flex items-center gap-3">
@@ -92,9 +98,9 @@ $tabs = [
 </main>
 
 <?php if ($showNav && $user): ?>
-<nav class="pb-safe fixed bottom-0 left-1/2 z-50 flex w-full max-w-[520px] -translate-x-1/2 items-center justify-around rounded-t-xl bg-surface px-gutter-mobile pt-base shadow-nav" aria-label="주요 메뉴">
+<nav class="pb-safe fixed bottom-0 left-1/2 z-50 flex w-full max-w-[520px] -translate-x-1/2 items-center justify-around rounded-t-xl <?= e($navClass) ?> px-gutter-mobile pt-base shadow-nav" aria-label="주요 메뉴">
   <?php foreach ($tabs as $key => $tab): $active = $nav === $key; ?>
-  <a href="<?= e(url($tab[0])) ?>" class="flex flex-col items-center justify-center rounded-xl px-4 py-1 transition-transform duration-300 active:scale-90 <?= $active ? 'bg-primary-container text-on-primary-container' : 'text-on-surface-variant hover:bg-surface-container-high' ?>"<?= $active ? ' aria-current="page"' : '' ?>>
+  <a href="<?= e(url($tab[0])) ?>" class="flex flex-col items-center justify-center rounded-xl px-4 py-1 transition-transform duration-300 active:scale-90 <?= $active ? e($navActiveClass) : 'text-on-surface-variant hover:bg-surface-container-high' ?>"<?= $active ? ' aria-current="page"' : '' ?>>
     <span class="material-symbols-outlined<?= $active ? ' icon-fill' : '' ?>"><?= e($tab[1]) ?></span>
     <span class="font-label-sm text-label-sm"><?= e($tab[2]) ?></span>
   </a>

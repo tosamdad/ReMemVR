@@ -1,126 +1,272 @@
 <?php
 /**
- * 홈(시안 _5). 인사, 학습 현황, 오늘의 추천 동화, 우리 가족 목소리, 이어 듣기 버튼.
+ * 홈(2026-12 개편, 크림 톤). 누가 책을 읽어 줄지 고르기, 이어 듣기, 바로가기, 만드는 중인 요청,
+ * 고른 목소리의 완성 동화, 플레이리스트, 이번 주 기록, 아이가 물어본 말.
+ * 목소리를 고르면 이어 듣기 카드와 동화 목록이 그 목소리 것으로 바뀐다(아래 스크립트).
  * @var array $child
  * @var array $level
- * @var int $weekBooks
- * @var array $recommended
+ * @var array $week
  * @var array $voices
+ * @var int|null $selected
  * @var bool $canAddVoice
+ * @var array|null $making
+ * @var array|null $playlist
+ * @var array|null $question
  */
-layout('user/layout', ['title' => '홈', 'nav' => 'home', 'mainClass' => 'px-margin-mobile pt-6 pb-6 space-y-8']);
+layout('user/layout', [
+    'title' => '홈',
+    'nav' => 'home',
+    'header' => 'none',
+    'navActiveClass' => 'hm-nav-active',
+    'pageClass' => 'hm-page',
+    'navClass' => 'bg-white dark:bg-surface',
+    'mainClass' => 'pb-6',
+]);
+$readyVoices = array_values(array_filter($voices, static function ($v) {
+    return $v['ready'];
+}));
 ?>
-<!-- 인사 -->
-<section class="space-y-1">
-  <h1 class="text-headline-xl-mobile font-headline-xl-mobile text-on-surface">안녕, <?= e($child['name']) ?>! 👋</h1>
-  <p class="text-body-md font-body-md text-on-surface-variant">오늘은 어떤 모험을 떠나볼까?</p>
-</section>
-
-<!-- 학습 현황 -->
-<a href="<?= e(url('/report')) ?>" class="bento-card block bg-surface-container-lowest rounded-xl p-6 shadow-soft border border-surface-variant/30" aria-label="학습 리포트 보기">
-  <div class="flex justify-between items-start mb-4">
-    <div class="space-y-1">
-      <h2 class="text-headline-md font-headline-md text-on-surface">학습 현황</h2>
-      <p class="text-label-lg font-label-lg text-on-surface-variant">이번 주 읽은 책 <?= (int) $weekBooks ?>권</p>
-    </div>
-    <div class="bg-secondary-container text-on-secondary-container p-3 rounded-xl">
-      <span class="material-symbols-outlined icon-fill">auto_stories</span>
-    </div>
-  </div>
-  <div class="relative w-full h-4 bg-primary-container/20 rounded-full overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="<?= (int) $level['span'] ?>" aria-valuenow="<?= (int) $level['into'] ?>" aria-label="다음 레벨까지">
-    <div class="absolute left-0 top-0 h-full bg-primary rounded-full transition-all duration-1000 ease-out" style="width: <?= max(2, (int) $level['percent']) ?>%;"></div>
-  </div>
-  <div class="flex justify-between mt-3">
-    <span class="text-label-sm font-label-sm text-primary">레벨 <?= (int) $level['level'] ?> <?= e($level['title']) ?></span>
-    <span class="text-label-sm font-label-sm text-on-surface-variant"><?= e(fmt_number($level['into'])) ?> / <?= e(fmt_number($level['span'])) ?> XP</span>
-  </div>
-</a>
-
-<!-- 오늘의 추천 도서 -->
-<section class="space-y-4">
-  <div class="flex justify-between items-center">
-    <h2 class="text-headline-md font-headline-md text-on-surface">오늘의 추천 도서</h2>
-    <a href="<?= e(url('/stories')) ?>" class="text-primary font-label-lg text-label-lg">전체보기</a>
-  </div>
-  <?php if ($recommended): ?>
-  <div class="flex overflow-x-auto gap-4 pb-4 no-scrollbar -mx-margin-mobile px-margin-mobile">
-    <?php foreach ($recommended as $s): ?>
-    <a href="<?= e(url('/stories/' . (int) $s['id'])) ?>" class="w-[200px] min-w-[200px] bento-card bg-surface-container-lowest rounded-xl overflow-hidden shadow-sm border border-surface-variant/30">
-      <div class="h-48 w-full relative bg-surface-container">
-        <img class="w-full h-full object-cover" src="<?= e(cover_url($s)) ?>" alt="" loading="lazy">
-        <?php if (!empty($s['category'])): ?>
-        <div class="absolute top-3 right-3 bg-surface-container-lowest/90 backdrop-blur-md px-2 py-1 rounded-full text-[10px] font-bold text-primary shadow-sm whitespace-nowrap tracking-wider"><?= e($s['category']) ?></div>
-        <?php endif; ?>
-        <?php if ($s['completed']): ?>
-        <div class="absolute top-3 left-3 flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-on-secondary shadow-sm" title="다 들은 동화">
-          <span class="material-symbols-outlined text-[18px]">check</span>
-        </div>
-        <?php endif; ?>
-      </div>
-      <div class="p-4 space-y-1">
-        <h3 class="text-label-lg font-label-lg text-on-surface truncate"><?= e($s['title']) ?></h3>
-        <p class="text-label-sm font-label-sm text-on-surface-variant flex items-center gap-1">
-          <?php if ($s['duration_label'] !== ''): ?>
-          <span class="material-symbols-outlined text-[14px]">schedule</span> <?= e($s['duration_label']) ?>
-          <?php else: ?>
-          <span class="material-symbols-outlined text-[14px]">auto_stories</span> 동화
-          <?php endif; ?>
-        </p>
-      </div>
+<!-- 위: 로고, 누가 읽어 줄지 고르기 -->
+<div class="hm-band rounded-b-[28px] px-5 pb-6 pt-2">
+  <header class="flex items-center justify-between">
+    <a href="<?= e(url('/home')) ?>" class="flex items-center gap-2.5" aria-label="르멤버 홈">
+      <span class="hm-soft inline-flex h-10 w-10 items-center justify-center rounded-full text-xl" aria-hidden="true"><?= e(avatar_presets()[!empty($child['avatar']) && isset(avatar_presets()[$child['avatar']]) ? $child['avatar'] : 'bear']['emoji']) ?></span>
+      <span class="hm-acc text-[20px] font-extrabold leading-7"><?= e(setting('app.brand', '르멤버')) ?></span>
     </a>
-    <?php endforeach; ?>
+    <a href="<?= e(url('/settings')) ?>" class="hm-acc material-symbols-outlined rounded-full p-2.5 active:scale-95" aria-label="설정">tune</a>
+  </header>
+  <div class="mt-3 space-y-1">
+    <p class="hm-acc text-[14px] font-bold">안녕, <?= e($child['name']) ?>!</p>
+    <h1 class="text-[25px] font-extrabold leading-[33px] tracking-[-0.02em]">누가 책을 읽어주면 좋겠어?</h1>
   </div>
-  <?php else: ?>
-  <div class="card flex flex-col items-center gap-3 p-6 text-center">
-    <img src="<?= e(asset('img/empty-stories.svg')) ?>" alt="" class="h-28 w-auto">
-    <p class="text-label-lg font-label-lg text-on-surface">곧 새로운 동화가 찾아올 거예요</p>
-    <p class="text-body-md text-on-surface-variant">동화가 준비되면 여기에서 바로 들을 수 있어요.</p>
-  </div>
-  <?php endif; ?>
-</section>
-
-<!-- 우리 가족 목소리 -->
-<section class="space-y-4">
-  <h2 class="text-headline-md font-headline-md text-on-surface">우리 가족 목소리</h2>
-  <?php if ($voices): ?>
-  <div class="grid grid-cols-3 gap-3">
-    <?php foreach ($voices as $v): $line = $v['status_line']; $ready = $v['status'] === 'completed'; ?>
-    <a href="<?= e(url('/voice-lab/' . (int) $v['id'])) ?>" class="bento-card bg-surface-container-lowest p-4 rounded-xl flex flex-col items-center text-center space-y-2 border border-surface-variant/30 relative min-w-0">
-      <div class="relative">
-        <div class="w-16 h-16 rounded-full overflow-hidden border-2 <?= $ready ? 'border-primary-container bg-primary-container/30' : 'border-surface-variant bg-surface-container' ?> flex items-center justify-center">
-          <span class="material-symbols-outlined text-3xl <?= $ready ? 'text-primary' : 'text-on-surface-variant' ?>"><?= e(voice_icon($v)) ?></span>
-        </div>
-        <?php if ($line['dot']): ?>
-        <div class="absolute -bottom-1 -right-1 w-5 h-5 bg-secondary border-2 border-surface-container-lowest rounded-full" aria-hidden="true"></div>
-        <?php endif; ?>
-      </div>
-      <span class="text-label-lg font-label-lg text-on-surface max-w-full truncate"><?= e($v['label']) ?></span>
-      <span class="text-label-sm font-label-sm break-keep <?= e($line['class']) ?>"><?= e($line['text']) ?></span>
-    </a>
+  <div class="no-scrollbar -mx-5 mt-4 flex gap-2.5 overflow-x-auto px-5" role="group" aria-label="읽어 줄 사람 고르기">
+    <?php foreach ($voices as $v): $vid = (int) $v['id']; ?>
+      <?php if ($v['ready']): ?>
+      <button type="button" data-home-voice="<?= $vid ?>" aria-pressed="<?= $vid === $selected ? 'true' : 'false' ?>" class="hm-chip flex w-[74px] shrink-0 flex-col items-center gap-1.5 rounded-[20px] py-2.5">
+        <span class="hm-mint flex h-[52px] w-[52px] items-center justify-center rounded-full text-[19px] font-extrabold"><?= e($v['initial']) ?></span>
+        <span class="max-w-full truncate px-1 text-[13px] font-bold"><?= e($v['label']) ?></span>
+      </button>
+      <?php else: ?>
+      <a href="<?= e(url('/voice-lab/' . $vid)) ?>" class="hm-chip flex w-[74px] shrink-0 flex-col items-center gap-1.5 rounded-[20px] py-2.5 opacity-80">
+        <span class="hm-mist flex h-[52px] w-[52px] items-center justify-center rounded-full text-[19px] font-extrabold"><?= e($v['initial']) ?></span>
+        <span class="max-w-full truncate px-1 text-[13px] font-bold"><?= e($v['label']) ?></span>
+        <span class="hm-muted -mt-1 text-[11px] font-semibold"><?= e($v['status_text']) ?></span>
+      </a>
+      <?php endif; ?>
     <?php endforeach; ?>
     <?php if ($canAddVoice): ?>
-    <a href="<?= e(url('/voice-lab/new')) ?>" class="bento-card p-4 rounded-xl flex flex-col items-center justify-center text-center space-y-2 border-2 border-dashed border-outline-variant bg-surface-container-low/60 min-w-0">
-      <div class="w-16 h-16 rounded-full bg-surface-container-lowest flex items-center justify-center">
-        <span class="material-symbols-outlined text-primary text-3xl">add</span>
-      </div>
-      <span class="text-label-lg font-label-lg text-primary break-keep leading-5">목소리 추가</span>
-      <span class="text-label-sm font-label-sm text-on-surface-variant">녹음하기</span>
+    <a href="<?= e(url('/voice-lab/new')) ?>" class="hm-dash hm-acc flex w-[74px] shrink-0 flex-col items-center gap-1.5 rounded-[20px] py-2.5 text-[13px] font-bold">
+      <span class="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-white dark:bg-transparent"><span class="material-symbols-outlined">add</span></span>
+      녹음
     </a>
     <?php endif; ?>
   </div>
-  <?php else: ?>
-  <div class="card flex flex-col items-center gap-3 p-6 text-center">
-    <img src="<?= e(asset('img/empty-voices.svg')) ?>" alt="" class="h-28 w-auto">
-    <p class="text-label-lg font-label-lg text-on-surface">아직 등록된 가족 목소리가 없어요</p>
-    <p class="text-body-md text-on-surface-variant">엄마, 아빠의 목소리를 녹음하면<br>그 목소리로 동화를 읽어 줘요.</p>
-    <a href="<?= e(url('/voice-lab/new')) ?>" class="btn-primary mt-1 w-full"><span class="material-symbols-outlined">mic</span>목소리 녹음하기</a>
-  </div>
-  <?php endif; ?>
-</section>
-
-<!-- 이어 듣기 -->
-<div class="pointer-events-none fixed inset-x-0 bottom-24 z-40 mx-auto flex w-full max-w-[520px] justify-end px-6">
-  <a href="<?= e(url('/player')) ?>" class="pointer-events-auto bg-secondary shadow-lg hover:scale-105 active:scale-95 transition-all duration-300 w-16 h-16 rounded-xl flex items-center justify-center text-on-secondary border-b-4 border-on-secondary-fixed/20" aria-label="이어 듣기">
-    <span class="material-symbols-outlined icon-fill text-3xl">play_arrow</span>
-  </a>
 </div>
+
+<div class="space-y-6 px-5 pt-5">
+
+<?php if (!$readyVoices): ?>
+  <!-- 준비된 목소리가 없을 때 -->
+  <a href="<?= e(url($voices ? '/voice-lab' : '/voice-lab/new')) ?>" class="hm-hero bento-card flex items-center gap-4 rounded-3xl p-5 shadow-lg">
+    <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15"><span class="material-symbols-outlined text-3xl">mic</span></span>
+    <span class="flex-1 space-y-1">
+      <span class="block text-[17px] font-extrabold leading-6"><?= $voices ? '목소리를 만들고 있어요' : '가족 목소리를 녹음해 보세요' ?></span>
+      <span class="hm-hero-sub block text-[13px]"><?= $voices ? '준비되면 그 목소리로 동화를 읽어 줘요.' : '엄마, 아빠 목소리로 동화를 읽어 줘요.' ?></span>
+    </span>
+  </a>
+<?php endif; ?>
+
+<?php foreach ($readyVoices as $v): $vid = (int) $v['id']; $h = $v['hero']; ?>
+  <!-- <?= e($v['label']) ?> 이어 듣기 -->
+  <div data-home-panel="<?= $vid ?>"<?= $vid === $selected ? '' : ' hidden' ?>>
+  <?php if ($h): ?>
+    <a href="<?= e(url($h['url'])) ?>" class="hm-hero bento-card flex flex-col gap-4 rounded-3xl p-[18px] shadow-[0_16px_32px_rgba(7,30,39,0.18)]">
+      <span class="flex items-center gap-4">
+        <img src="<?= e(cover_url($h['story'])) ?>" alt="" class="h-[122px] w-[92px] shrink-0 rounded-[14px] bg-white/10 object-cover">
+        <span class="flex min-w-0 flex-col gap-1.5">
+          <span class="self-start rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-bold"><?= $h['resume'] ? '이어 듣기' : '새로 듣기' ?></span>
+          <span class="text-[18px] font-extrabold leading-[25px]"><?= e($h['story']['title']) ?></span>
+          <span class="hm-hero-sub text-[13px]"><?= e($v['label']) ?> 목소리<?= $h['left_label'] !== '' ? ' · ' . e($h['left_label']) : '' ?></span>
+        </span>
+      </span>
+      <span class="flex items-center gap-3.5">
+        <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/25"><span class="hm-bar block h-full rounded-full" style="width: <?= (int) $h['percent'] ?>%"></span></span>
+        <span class="hm-hero-play flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full" aria-hidden="true"><span class="material-symbols-outlined icon-fill text-[28px]">play_arrow</span></span>
+      </span>
+    </a>
+  <?php else: ?>
+    <a href="<?= e(url('/stories')) ?>" class="hm-hero bento-card flex items-center gap-4 rounded-3xl p-5 shadow-lg">
+      <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15"><span class="material-symbols-outlined text-3xl">auto_stories</span></span>
+      <span class="flex-1 space-y-1">
+        <span class="block text-[17px] font-extrabold leading-6"><?= e($v['label']) ?> 목소리로 첫 동화를 만들어 보세요</span>
+        <span class="hm-hero-sub block text-[13px]">동화책장에서 고르면 만들어 드려요.</span>
+      </span>
+    </a>
+  <?php endif; ?>
+  </div>
+<?php endforeach; ?>
+
+  <!-- 바로가기 -->
+  <nav class="grid grid-cols-4 gap-2.5" aria-label="바로가기">
+    <?php foreach ([
+        ['/stories', 'auto_stories', '동화 고르기', 'hm-soft'],
+        [$playlist ? '/playlists/' . (int) $playlist['id'] . '/play' : '/playlists', 'shuffle', '랜덤 재생', 'hm-butter'],
+        ['/voice-lab/new', 'mic', '목소리 녹음', 'hm-mint'],
+        ['/report', 'bar_chart', '성장 리포트', 'hm-mist'],
+    ] as $q): ?>
+    <a href="<?= e(url($q[0])) ?>" class="flex flex-col items-center gap-2 text-[12px] font-bold">
+      <span class="<?= $q[3] ?> flex h-14 w-14 items-center justify-center rounded-[18px] transition-transform active:scale-95"><span class="material-symbols-outlined"><?= $q[1] ?></span></span>
+      <span class="hm-muted"><?= $q[2] ?></span>
+    </a>
+    <?php endforeach; ?>
+  </nav>
+
+  <?php if ($making): ?>
+  <!-- 만드는 중인 동화 -->
+  <a href="<?= e(url('/library?tab=making')) ?>" class="hm-card flex items-center gap-3 rounded-[18px] px-4 py-3.5">
+    <span class="hm-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><span class="material-symbols-outlined text-[20px]">schedule</span></span>
+    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span class="text-[14px] font-bold"><?= e($making['voice']) ?> 목소리로 <?= $making['state'] === 'requested' ? '만들 준비 중' : '만드는 중' ?><?= $making['count'] > 1 ? ' 외 ' . ((int) $making['count'] - 1) . '편' : '' ?></span>
+      <span class="hm-muted truncate text-[12px]"><?= e($making['title']) ?> · 다 되면 알려 드려요</span>
+    </span>
+    <span class="hm-acc material-symbols-outlined text-[20px]">chevron_right</span>
+  </a>
+  <?php endif; ?>
+
+<?php foreach ($readyVoices as $v): $vid = (int) $v['id']; ?>
+  <!-- <?= e($v['label']) ?> 목소리 동화 -->
+  <section class="space-y-3.5" data-home-panel="<?= $vid ?>"<?= $vid === $selected ? '' : ' hidden' ?>>
+    <div class="flex items-baseline justify-between">
+      <h2 class="text-[19px] font-extrabold"><?= e($v['label']) ?><?= e(josa_ga($v['label'])) ?> 읽어 주는 동화<?= $v['story_count'] > 0 ? ' ' . (int) $v['story_count'] . '편' : '' ?></h2>
+      <a href="<?= e(url('/library?tab=done')) ?>" class="hm-acc text-[13px] font-bold">내 동화</a>
+    </div>
+    <?php if ($v['stories']): ?>
+    <div class="grid grid-cols-2 gap-3">
+      <?php foreach ($v['stories'] as $s): ?>
+      <a href="<?= e(url($s['url'])) ?>" class="bento-card flex min-w-0 flex-col gap-2">
+        <span class="relative block">
+          <img src="<?= e(cover_url($s)) ?>" alt="" loading="lazy" class="block h-[200px] w-full rounded-[18px] object-cover">
+          <span class="hm-acc absolute bottom-2.5 right-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm dark:text-[rgb(30_51_60)]" aria-hidden="true"><span class="material-symbols-outlined icon-fill">play_arrow</span></span>
+        </span>
+        <span class="text-[14px] font-bold leading-[19px]"><?= e($s['title']) ?></span>
+        <?php if ($s['meta'] !== ''): ?><span class="hm-muted text-[12px]"><?= e($s['meta']) ?></span><?php endif; ?>
+      </a>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+    <a href="<?= e(url('/stories')) ?>" class="hm-card flex items-center gap-3 rounded-[18px] px-4 py-3.5" style="border-style: dashed; border-width: 1.5px; border-color: rgb(var(--h-dash))">
+      <span class="hm-bg-acc flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><span class="material-symbols-outlined text-[20px]">add</span></span>
+      <span class="flex flex-1 flex-col gap-0.5">
+        <span class="text-[14px] font-bold"><?= e($v['label']) ?> 목소리로 새 동화 만들기</span>
+        <span class="hm-muted text-[12px]">동화책장에서 고르면 만들어 드려요</span>
+      </span>
+      <span class="hm-acc material-symbols-outlined text-[20px]">chevron_right</span>
+    </a>
+  </section>
+<?php endforeach; ?>
+
+  <!-- 플레이리스트 -->
+  <section class="space-y-3.5">
+    <div class="flex items-baseline justify-between">
+      <h2 class="text-[19px] font-extrabold">플레이리스트</h2>
+      <a href="<?= e(url('/playlists')) ?>" class="hm-acc text-[13px] font-bold">전체보기</a>
+    </div>
+    <?php if ($playlist): $pid = (int) $playlist['id'];
+        $covers = array_slice(\App\Services\Playlists::items($pid), 0, 2);
+        $mode = [(int) $playlist['count'] . '편'];
+        if (!empty($playlist['shuffle'])) { $mode[] = '랜덤'; }
+        if ((string) $playlist['repeat_mode'] === 'all') { $mode[] = '반복'; } elseif ((string) $playlist['repeat_mode'] === 'one') { $mode[] = '한 편 반복'; } else { $mode[] = '순서대로'; }
+    ?>
+    <div class="hm-card flex items-center gap-3.5 rounded-[20px] p-3.5">
+      <a href="<?= e(url('/playlists/' . $pid)) ?>" class="flex min-w-0 flex-1 items-center gap-3.5">
+        <span class="flex shrink-0">
+          <?php if ($covers): foreach ($covers as $i => $c): ?>
+          <img src="<?= e(cover_url(['id' => $c['story_id'], 'cover_image_path' => $c['cover_image_path'], 'updated_at' => $c['updated_at']])) ?>" alt="" class="h-16 w-12 rounded-[10px] object-cover<?= $i > 0 ? ' -ml-6 border-2 border-white' : '' ?>">
+          <?php endforeach; else: ?>
+          <span class="hm-soft flex h-16 w-12 items-center justify-center rounded-[10px]"><span class="material-symbols-outlined">queue_music</span></span>
+          <?php endif; ?>
+        </span>
+        <span class="flex min-w-0 flex-col gap-1">
+          <span class="truncate text-[15px] font-extrabold"><?= e($playlist['name']) ?></span>
+          <span class="hm-muted text-[12px]"><?= e(implode(' · ', $mode)) ?></span>
+        </span>
+      </a>
+      <?php if ((int) $playlist['playable'] > 0): ?>
+      <a href="<?= e(url('/playlists/' . $pid . '/play')) ?>" class="hm-bg-acc flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label="<?= e($playlist['name']) ?> 재생"><span class="material-symbols-outlined icon-fill">play_arrow</span></a>
+      <?php endif; ?>
+    </div>
+    <?php else: ?>
+    <a href="<?= e(url('/playlists')) ?>" class="hm-card flex items-center gap-3 rounded-[20px] p-4">
+      <span class="hm-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><span class="material-symbols-outlined">queue_music</span></span>
+      <span class="flex-1 space-y-0.5">
+        <span class="block text-[14px] font-bold">플레이리스트를 만들어 보세요</span>
+        <span class="hm-muted block text-[12px]">완성된 동화를 담아 반복, 랜덤으로 들을 수 있어요</span>
+      </span>
+    </a>
+    <?php endif; ?>
+  </section>
+
+  <!-- 이번 주 기록 -->
+  <section class="space-y-3.5">
+    <div class="flex items-baseline justify-between">
+      <h2 class="text-[19px] font-extrabold">이번 주 <?= e($child['name']) ?> 기록</h2>
+      <a href="<?= e(url('/report')) ?>" class="hm-acc text-[13px] font-bold">리포트</a>
+    </div>
+    <div class="grid grid-cols-3 gap-2.5">
+      <?php foreach ([['읽은 동화', (int) $week['books'] . '편'], ['들은 시간', (int) $week['minutes'] . '분'], ['물어본 질문', (int) $week['questions'] . '개']] as $st): ?>
+      <div class="hm-card flex flex-col gap-1 rounded-[18px] px-3 py-3.5">
+        <span class="hm-muted text-[12px]"><?= $st[0] ?></span>
+        <span class="hm-acc text-[22px] font-extrabold leading-7"><?= e($st[1]) ?></span>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <a href="<?= e(url('/report')) ?>" class="hm-card block space-y-2.5 rounded-[18px] px-4 py-3.5" aria-label="학습 리포트 보기">
+      <span class="flex justify-between text-[13px]">
+        <span class="hm-acc font-bold">레벨 <?= (int) $level['level'] ?> <?= e($level['title']) ?></span>
+        <span class="hm-muted"><?= e(fmt_number($level['into'])) ?> / <?= e(fmt_number($level['span'])) ?> XP</span>
+      </span>
+      <span class="hm-soft block h-2.5 overflow-hidden rounded-full" role="progressbar" aria-valuemin="0" aria-valuemax="<?= (int) $level['span'] ?>" aria-valuenow="<?= (int) $level['into'] ?>" aria-label="다음 레벨까지">
+        <span class="hm-bg-acc block h-full rounded-full" style="width: <?= max(2, (int) $level['percent']) ?>%"></span>
+      </span>
+    </a>
+  </section>
+
+  <?php if ($question): ?>
+  <!-- 아이가 물어본 말 -->
+  <section class="space-y-3.5">
+    <div class="flex items-baseline justify-between">
+      <h2 class="text-[19px] font-extrabold"><?= e($child['name']) ?><?= e(josa_ga($child['name'])) ?> 물어본 말</h2>
+      <a href="<?= e(url('/report')) ?>" class="hm-acc text-[13px] font-bold">더보기</a>
+    </div>
+    <div class="hm-card flex flex-col gap-3 rounded-[20px] p-4">
+      <p class="hm-butter max-w-[80%] self-start rounded-[18px_18px_18px_4px] px-3.5 py-2.5 text-[14px] font-bold leading-5"><?= e($question['question_text']) ?></p>
+      <?php if (trim((string) $question['answer_text']) !== ''): ?>
+      <p class="hm-soft max-w-[85%] self-end rounded-[18px_18px_4px_18px] px-3.5 py-2.5 text-[14px] leading-5" style="color: rgb(var(--h-text))"><?= e($question['answer_text']) ?></p>
+      <?php endif; ?>
+      <span class="hm-muted text-[12px]"><?= e(time_ago($question['created_at'])) ?> · <?= e($question['story_title']) ?><?= !empty($question['voice_label']) ? ' · ' . e($question['voice_label']) . ' 목소리로 답함' : '' ?></span>
+    </div>
+  </section>
+  <?php endif; ?>
+</div>
+
+<?php section('scripts'); ?>
+<script>
+(function () {
+  // 읽어 줄 사람을 고르면 그 목소리의 이어 듣기와 동화 목록만 보인다. 고른 목소리는 이 기기에 기억한다.
+  var chips = document.querySelectorAll('[data-home-voice]');
+  if (!chips.length) return;
+  function pick(id, remember) {
+    var found = false;
+    chips.forEach(function (c) { if (c.getAttribute('data-home-voice') === id) found = true; });
+    if (!found) return;
+    chips.forEach(function (c) { c.setAttribute('aria-pressed', c.getAttribute('data-home-voice') === id ? 'true' : 'false'); });
+    document.querySelectorAll('[data-home-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-home-panel') !== id; });
+    if (remember) { try { localStorage.setItem('rm-home-voice', id); } catch (e) {} }
+  }
+  chips.forEach(function (c) {
+    c.addEventListener('click', function () { pick(c.getAttribute('data-home-voice'), true); });
+  });
+  try { var saved = localStorage.getItem('rm-home-voice'); if (saved) pick(saved, false); } catch (e) {}
+})();
+</script>
+<?php endsection(); ?>

@@ -160,3 +160,68 @@
 
 @keyframes rm-pulse-ring { 0% { transform: scale(.9); opacity: .7; } 100% { transform: scale(1.6); opacity: 0; } }
 .pulse-ring { animation: rm-pulse-ring 1.4s ease-out infinite; }
+
+/*
+ * 홈 화면(2026-12 개편, 크림 톤). 분홍 없이 크림, 남색, 청록, 버터 네 가지 색만 쓴다.
+ * 다크 모드에서는 같은 변수를 어두운 값으로 바꾼다.
+ */
+:root {
+  --h-page: 252 250 245;
+  --h-band: 245 238 220;
+  --h-acc: 30 51 60;
+  --h-on-acc: 255 255 255;
+  --h-soft: 236 229 208;
+  --h-hero: 30 51 60;
+  --h-hero-sub: 199 221 233;
+  --h-bar: 234 228 177;
+  --h-line: 236 229 214;
+  --h-dash: 201 190 159;
+  --h-card: 255 255 255;
+  --h-text: 7 30 39;
+  --h-muted: 80 88 92;
+  --h-butter: 239 233 194;
+  --h-on-butter: 75 72 34;
+  --h-mint: 214 236 232;
+  --h-on-mint: 47 91 88;
+  --h-mist: 220 231 238;
+  --h-on-mist: 30 51 60;
+}
+.dark {
+  --h-page: 11 29 37;
+  --h-band: 19 42 51;
+  --h-acc: 234 228 177;
+  --h-on-acc: 30 51 60;
+  --h-soft: 41 64 73;
+  --h-hero: 41 64 73;
+  --h-hero-sub: 199 221 233;
+  --h-bar: 234 228 177;
+  --h-line: 41 64 73;
+  --h-dash: 90 108 116;
+  --h-card: 15 37 46;
+  --h-text: 211 230 242;
+  --h-muted: 176 194 204;
+  --h-butter: 75 72 34;
+  --h-on-butter: 234 228 177;
+  --h-mint: 34 78 75;
+  --h-on-mint: 190 235 231;
+  --h-mist: 41 64 73;
+  --h-on-mist: 211 230 242;
+}
+.hm-page { background: rgb(var(--h-page)); color: rgb(var(--h-text)); }
+.hm-band { background: rgb(var(--h-band)); }
+.hm-acc { color: rgb(var(--h-acc)); }
+.hm-bg-acc { background: rgb(var(--h-acc)); color: rgb(var(--h-on-acc)); }
+.hm-soft { background: rgb(var(--h-soft)); color: rgb(var(--h-acc)); }
+.hm-hero { background: rgb(var(--h-hero)); color: #fff; }
+.hm-hero-sub { color: rgb(var(--h-hero-sub)); }
+.hm-hero-play { background: #fff; color: rgb(30 51 60); }
+.hm-bar { background: rgb(var(--h-bar)); }
+.hm-card { background: rgb(var(--h-card)); border: 1px solid rgb(var(--h-line)); }
+.hm-dash { border: 2px dashed rgb(var(--h-dash)); }
+.hm-muted { color: rgb(var(--h-muted)); }
+.hm-butter { background: rgb(var(--h-butter)); color: rgb(var(--h-on-butter)); }
+.hm-mint { background: rgb(var(--h-mint)); color: rgb(var(--h-on-mint)); }
+.hm-mist { background: rgb(var(--h-mist)); color: rgb(var(--h-on-mist)); }
+.hm-chip { border: 2px solid transparent; background: rgb(var(--h-card) / .6); }
+.hm-chip[aria-pressed="true"] { border-color: rgb(var(--h-acc)); background: rgb(var(--h-card)); }
+.hm-nav-active { background: rgb(var(--h-soft)); color: rgb(var(--h-acc)); }

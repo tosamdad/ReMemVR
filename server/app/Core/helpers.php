@@ -765,3 +765,19 @@ function child_avatar(?array $child, string $size = 'w-10 h-10 text-xl', string 
 
     return '<span class="inline-flex shrink-0 items-center justify-center rounded-full ' . $p['bg'] . ' ' . $size . ' ' . $extra . '" aria-hidden="true">' . $p['emoji'] . '</span>';
 }
+
+/** 이름 뒤에 붙일 주격 조사(받침 있으면 '이', 없으면 '가'). 한글로 끝나지 않으면 '가' */
+function josa_ga(string $word): string
+{
+    $word = trim($word);
+    if ($word === '') {
+        return '가';
+    }
+    $last = mb_substr($word, -1, 1, 'UTF-8');
+    $code = mb_ord($last, 'UTF-8');
+    if ($code === false || $code < 0xAC00 || $code > 0xD7A3) {
+        return '가';
+    }
+
+    return (($code - 0xAC00) % 28) > 0 ? '이' : '가';
+}
